@@ -1,21 +1,29 @@
-name: auto check
+name: GLaDOS Check-in
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ master ]
     paths-ignore:
       - 'README.md'
       - 'imgs/**'
   schedule:
-    # UTC 01:00 = 北京时间 09:00，随后随机等待到 12:00 之前
-    - cron: '0 1 * * *'
+    - cron: '0 9 * * *'
+      timezone: 'Asia/Shanghai'
+
+# 定时与手动触发可能重叠：同一时间只保留一个运行，避免重复签到与重复推送
+concurrency:
+  group: glados-checkin
+  cancel-in-progress: false
 
 jobs:
   build:
     name: glados/railgun checkin
     runs-on: ubuntu-latest
-      
+
+    # 定时运行最多等待 180 分钟，另留 15 分钟给准备和签到。
+    timeout-minutes: ${{ github.event_name == 'schedule' && 195 || 15 }}
+
     permissions:
       contents: read
       actions: write
@@ -41,8 +49,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install requests
-        pip install pypushdeer
+        pip install -r requirements.txt
 
     - name: Wait for random checkin time
       if: github.event_name == 'schedule'
@@ -70,14 +77,18 @@ jobs:
         python checkin.py
       env:
         PUSHDEER_SENDKEY: ${{ secrets.PUSHDEER_SENDKEY }}
+        SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
         GLADOS_COOKIES: ${{ secrets.GLADOS_COOKIES }}
         GLADOS_EXCHANGE_PLAN: ${{ secrets.GLADOS_EXCHANGE_PLAN }}
         GLADOS_VERBOSE: ${{ secrets.GLADOS_VERBOSE }}
 
+    # 签到失败（配置错误会 exit 1）时也要保活，否则恰好错过最需要提醒的那次
     - name: Keep alive
+      if: ${{ !cancelled() }}
       uses: liskin/gh-workflow-keepalive@v1 
         
     - name: Delete workflow runs
+      if: ${{ !cancelled() }}
       uses: Mattraks/delete-workflow-runs@v2
       with:
         token: ${{ github.token }}

@@ -2,13 +2,8 @@ name: GLaDOS Check-in
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ master ]
-    paths-ignore:
-      - 'README.md'
-      - 'imgs/**'
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '0 8 * * *'
       timezone: 'Asia/Shanghai'
 
 # 定时与手动触发可能重叠：同一时间只保留一个运行，避免重复签到与重复推送
@@ -21,8 +16,8 @@ jobs:
     name: glados/railgun checkin
     runs-on: ubuntu-latest
 
-    # 定时运行最多等待 180 分钟，另留 15 分钟给准备和签到。
-    timeout-minutes: ${{ github.event_name == 'schedule' && 195 || 15 }}
+    # 定时运行最多等待 120 分钟，另留 15 分钟给准备和签到。
+    timeout-minutes: ${{ github.event_name == 'schedule' && 135 || 15 }}
 
     permissions:
       contents: read
@@ -52,27 +47,41 @@ jobs:
         pip install -r requirements.txt
 
     - name: Wait for random checkin time
+      id: random_wait
       if: github.event_name == 'schedule'
       run: |
         python -u - <<'PY'
         from datetime import datetime, timedelta, timezone
+        import math
+        import os
         import random
         import time
 
         beijing_tz = timezone(timedelta(hours=8))
         now = datetime.now(beijing_tz)
-        deadline = now.replace(hour=12, minute=0, second=0, microsecond=0)
-        remaining_seconds = max(0, int((deadline - now).total_seconds()))
-        delay_seconds = random.randint(0, remaining_seconds)
+        window_start = now.replace(hour=8, minute=0, second=0, microsecond=0)
+        deadline = now.replace(hour=10, minute=0, second=0, microsecond=0)
+        if not window_start <= now < deadline:
+            print(f"当前北京时间 {now:%Y-%m-%d %H:%M:%S}，本次定时签到已跳过。")
+            raise SystemExit(0)
+
+        remaining_seconds = math.ceil((deadline - now).total_seconds())
+        delay_seconds = random.randrange(remaining_seconds)
         target = now + timedelta(seconds=delay_seconds)
         print(f"计划签到时间（北京时间）: {target:%Y-%m-%d %H:%M:%S}，等待 {delay_seconds} 秒")
-        if now >= deadline:
-            print("调度已晚于北京时间 12:00，立即执行签到。")
         time.sleep(delay_seconds)
+
+        if not window_start <= datetime.now(beijing_tz) < deadline:
+            print("等待结束时已错过签到时段，本次定时签到已跳过。")
+            raise SystemExit(0)
+
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("ready=true", file=output)
         PY
 
     # 执行 签到脚本
     - name: Running checkin
+      if: github.event_name == 'workflow_dispatch' || steps.random_wait.outputs.ready == 'true'
       run: |
         python checkin.py
       env:

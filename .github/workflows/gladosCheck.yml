@@ -3,7 +3,9 @@ name: GLaDOS Check-in
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 8 * * *'
+    - cron: '8 8 * * *'
+      timezone: 'Asia/Shanghai'
+    - cron: '12 12 * * *'
       timezone: 'Asia/Shanghai'
 
 # 定时与手动触发可能重叠：同一时间只保留一个运行，避免重复签到与重复推送
@@ -16,8 +18,8 @@ jobs:
     name: glados/railgun checkin
     runs-on: ubuntu-latest
 
-    # 定时运行最多等待 120 分钟，另留 15 分钟给准备和签到。
-    timeout-minutes: ${{ github.event_name == 'schedule' && 135 || 15 }}
+    # 定时运行最多等待 232 分钟，另留 15 分钟给准备和签到。
+    timeout-minutes: ${{ github.event_name == 'schedule' && 247 || 15 }}
 
     permissions:
       contents: read
@@ -49,27 +51,34 @@ jobs:
     - name: Wait for random checkin time
       id: random_wait
       if: github.event_name == 'schedule'
+      env:
+        CHECKIN_SCHEDULE: ${{ github.event.schedule }}
       run: |
         python -u - <<'PY'
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, time, timedelta, timezone
+        from time import sleep
         import math
         import os
         import random
-        import time
 
+        schedule_windows = {
+            "8 8 * * *": ("08:08", "12:00"),
+            "12 12 * * *": ("12:12", "16:00"),
+        }
+        start_time, end_time = schedule_windows[os.environ["CHECKIN_SCHEDULE"]]
         beijing_tz = timezone(timedelta(hours=8))
         now = datetime.now(beijing_tz)
-        window_start = now.replace(hour=8, minute=0, second=0, microsecond=0)
-        deadline = now.replace(hour=10, minute=0, second=0, microsecond=0)
+        window_start = datetime.combine(now.date(), time.fromisoformat(start_time), beijing_tz)
+        deadline = datetime.combine(now.date(), time.fromisoformat(end_time), beijing_tz)
         if not window_start <= now < deadline:
-            print(f"当前北京时间 {now:%Y-%m-%d %H:%M:%S}，本次定时签到已跳过。")
+            print(f"当前北京时间 {now:%Y-%m-%d %H:%M:%S}，对应时段为 {start_time} 至 {end_time}，本次定时签到已跳过。")
             raise SystemExit(0)
 
         remaining_seconds = math.ceil((deadline - now).total_seconds())
         delay_seconds = random.randrange(remaining_seconds)
         target = now + timedelta(seconds=delay_seconds)
         print(f"计划签到时间（北京时间）: {target:%Y-%m-%d %H:%M:%S}，等待 {delay_seconds} 秒")
-        time.sleep(delay_seconds)
+        sleep(delay_seconds)
 
         if not window_start <= datetime.now(beijing_tz) < deadline:
             print("等待结束时已错过签到时段，本次定时签到已跳过。")

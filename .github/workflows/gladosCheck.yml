@@ -3,9 +3,9 @@ name: GLaDOS Check-in
 on:
   workflow_dispatch:
   schedule:
-    - cron: '8 8 * * *'
+    - cron: '6 6 * * *'
       timezone: 'Asia/Shanghai'
-    - cron: '12 12 * * *'
+    - cron: '10 10 * * *'
       timezone: 'Asia/Shanghai'
 
 # 定时与手动触发可能重叠：同一时间只保留一个运行，避免重复签到与重复推送

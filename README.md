@@ -30,7 +30,7 @@
 1. Fork 本仓库。
 2. 在自己的仓库进入 `Settings` → `Secrets and variables` → `Actions` → `New repository secret`，至少添加 `GLADOS_COOKIES`。
 3. 打开 `Actions` → `GLaDOS Check-in` → `Run workflow` 手动跑一次，看到「签到成功」或「重复签到」即完成。
-4. 之后每天北京时间 **08:08** 调度一次，Runner 准备好后直接签到。
+4. 之后每天北京时间 **01:01** 调度一次，Runner 准备好后直接签到。
 
 | Secret | 必填 | 说明 |
 | --- | :---: | --- |
@@ -177,11 +177,11 @@ GLaDOS 签到 · 成功 1 · 失败 1 · 重复 1
 
 ## ⏰修改运行时间
 
-默认每天北京时间 **08:08** 调度一次。定时和手动触发后，Runner 安装完依赖就执行签到。即使 GitHub Actions 延迟启动，准备完成后也会执行签到。
+默认每天北京时间 **01:01** 调度一次。定时和手动触发后，Runner 安装完依赖就执行签到。即使 GitHub Actions 延迟启动，准备完成后也会执行签到。
 
 ```yaml
 schedule:
-  - cron: '8 8 * * *'
+  - cron: '1 1 * * *'
     timezone: 'Asia/Shanghai'
 ```
 
